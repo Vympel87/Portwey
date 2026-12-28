@@ -74,5 +74,9 @@ extension GameRunner {
 @MainActor
 func playGame(_ game: Game, runner: GameRunner, setup: SetupManager) {
     guard let runtime = setup.runtime, !runner.isBusy else { return }
+    if runner.shouldOfferTranslation(for: game) {
+        runner.translationOffer = game
+        return
+    }
     Task { await runner.launch(game, runtime: runtime) }
 }

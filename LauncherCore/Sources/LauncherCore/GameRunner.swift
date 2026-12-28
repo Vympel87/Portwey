@@ -17,6 +17,11 @@ public final class GameRunner {
     public private(set) var hint: String?
     /// The game that was launched most recently, so errors and hints show on the right page.
     public private(set) var lastGameID: UUID?
+    /// Progress of an RPG Maker translation in progress (0...1 and a short description).
+    public private(set) var translationProgress: (fraction: Double, message: String)?
+    private var translationTask: Task<Void, Never>?
+    /// A game waiting for the user to choose whether to translate it before playing.
+    public var translationOffer: Game?
 
     private let library: GameLibrary
     private var process: Process?
@@ -80,6 +85,65 @@ public final class GameRunner {
             runningBottle = nil
             runningRuntime = nil
             state = .idle
+        }
+    }
+
+    // MARK: - RPG Maker translation
+
+    /// Whether to offer translating this game before it starts.
+    public func shouldOfferTranslation(for game: Game) -> Bool {
+        guard game.launchMethod == .nwjs, game.translationPromptDisabled != true,
+              game.engine == .rpgMakerMV || game.engine == .rpgMakerMZ
+        else { return false }
+        return RPGMakerTranslator.looksUntranslatedJapanese(gameRoot: game.workingDirectoryURL)
+    }
+
+    /// Translates the game's data files, then starts it (when `thenPlay` is set).
+    public func translate(_ game: Game, runtime: RuntimeInfo, thenPlay: Bool) async {
+        guard state == .idle else { return }
+        logs.removeAll()
+        lastError = nil
+        hint = nil
+        lastGameID = game.id
+        state = .preparing(gameID: game.id)
+        translationProgress = (0, "Starting…")
+        log("Translating \(game.title) from Japanese to English with Google Translate…")
+
+        let task = Task { [weak self] in
+            do {
+                try await RPGMakerTranslator.translate(gameRoot: game.workingDirectoryURL, gameID: game.id) { fraction, message in
+                    Task { @MainActor in self?.translationProgress = (fraction, message) }
+                }
+                self?.log("✅ Translation finished. The Japanese originals are kept in the data.portwey-jp folder.")
+            } catch is CancellationError {
+                self?.log("Translation cancelled.")
+            } catch {
+                self?.lastError = error.localizedDescription
+                self?.log("❌ \(error.localizedDescription)")
+            }
+        }
+        translationTask = task
+        await task.value
+        translationTask = nil
+        translationProgress = nil
+        state = .idle
+
+        if thenPlay, lastError == nil, !task.isCancelled {
+            await launch(game, runtime: runtime)
+        }
+    }
+
+    public func cancelTranslation() {
+        translationTask?.cancel()
+    }
+
+    /// Puts the Japanese data files back.
+    public func restoreOriginalText(for game: Game) {
+        do {
+            try RPGMakerTranslator.restore(gameRoot: game.workingDirectoryURL)
+            log("Restored the original Japanese text for \(game.title).")
+        } catch {
+            lastError = error.localizedDescription
         }
     }
 

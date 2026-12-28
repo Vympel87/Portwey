@@ -5,6 +5,8 @@ import LauncherCore
 struct GameSettingsView: View {
     @Environment(GameLibrary.self) private var library
     @Environment(GameRunner.self) private var runner
+    @Environment(SetupManager.self) private var setup
+    @State private var translationRefresh = 0
 
     let gameID: UUID
     let engine: GameEngine?
@@ -49,6 +51,61 @@ struct GameSettingsView: View {
     /// Wine, plus this engine's native runner if it has one.
     private var launchOptions: [LaunchMethod] {
         [.wine] + [engine?.nativeLaunchMethod].compactMap { $0 }
+    }
+
+    private func translationBox(for game: Game) -> some View {
+        _ = translationRefresh
+        let root = game.workingDirectoryURL
+        let isTranslated = RPGMakerTranslator.isTranslated(gameRoot: root)
+        let isJapanese = RPGMakerTranslator.looksUntranslatedJapanese(gameRoot: root)
+
+        return GroupBox("Translation") {
+            VStack(alignment: .leading, spacing: 8) {
+                if isTranslated {
+                    Label("Translated to English", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(.green)
+                    HStack {
+                        Button("Translate Again") {
+                            guard let runtime = setup.runtime else { return }
+                            Task {
+                                await runner.translate(game, runtime: runtime, thenPlay: false)
+                                translationRefresh += 1
+                            }
+                        }
+                        Button("Restore Japanese Text") {
+                            runner.restoreOriginalText(for: game)
+                            translationRefresh += 1
+                        }
+                    }
+                } else if isJapanese {
+                    Button("Translate to English…") {
+                        guard let runtime = setup.runtime else { return }
+                        Task {
+                            await runner.translate(game, runtime: runtime, thenPlay: false)
+                            translationRefresh += 1
+                        }
+                    }
+                } else {
+                    Text("This game's text doesn't look Japanese.")
+                        .foregroundStyle(.secondary)
+                }
+
+                Toggle("Offer to translate when starting this game", isOn: Binding(
+                    get: { game.translationPromptDisabled != true },
+                    set: { value in
+                        var updated = game
+                        updated.translationPromptDisabled = value ? nil : true
+                        library.update(updated)
+                    }
+                ))
+
+                Text("Translates dialogue, menus, items, skills and names with Google Translate (the lines are sent to Google). The Japanese files are kept in a data.portwey-jp folder next to the game's data. Text inside images or plugins isn't translated.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private var nativeDescription: String {
@@ -143,6 +200,10 @@ struct GameSettingsView: View {
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if game?.engine == .rpgMakerMV || game?.engine == .rpgMakerMZ, launchMethod == .nwjs, let game {
+                translationBox(for: game)
             }
 
             GroupBox("Launch arguments") {

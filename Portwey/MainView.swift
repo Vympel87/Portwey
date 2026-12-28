@@ -11,9 +11,13 @@ enum SidebarItem: Hashable {
 
 struct MainView: View {
     @Environment(AppState.self) private var appState
+    @Environment(GameRunner.self) private var runner
+    @Environment(GameLibrary.self) private var library
+    @Environment(SetupManager.self) private var setup
 
     var body: some View {
         @Bindable var appState = appState
+        @Bindable var runner = runner
 
         NavigationSplitView {
             List(selection: $appState.sidebarSelection) {
@@ -49,6 +53,64 @@ struct MainView: View {
                 RuntimesView()
             }
         }
+        .confirmationDialog(
+            "Translate \(runner.translationOffer?.title ?? "this game")?",
+            isPresented: Binding(
+                get: { runner.translationOffer != nil },
+                set: { if !$0 { runner.translationOffer = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: runner.translationOffer
+        ) { game in
+            Button("Translate & Play") {
+                guard let runtime = setup.runtime else { return }
+                Task { await runner.translate(game, runtime: runtime, thenPlay: true) }
+            }
+            Button("Play Without Translating") {
+                playUntranslated(game)
+            }
+            Button("Don't Ask Again for This Game") {
+                var updated = game
+                updated.translationPromptDisabled = true
+                library.update(updated)
+                playUntranslated(updated)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This game's text looks Japanese. Portwey can translate its data files to English with Google Translate (the lines are sent to Google). The original files are backed up and can be restored from the game's Settings.")
+        }
+        .sheet(isPresented: Binding(
+            get: { runner.translationProgress != nil },
+            set: { _ in }
+        )) {
+            TranslationProgressSheet()
+                .interactiveDismissDisabled()
+        }
+    }
+
+    private func playUntranslated(_ game: Game) {
+        guard let runtime = setup.runtime else { return }
+        Task { await runner.launch(game, runtime: runtime) }
+    }
+}
+
+private struct TranslationProgressSheet: View {
+    @Environment(GameRunner.self) private var runner
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Translating…")
+                .font(.headline)
+            ProgressView(value: runner.translationProgress?.fraction ?? 0)
+                .frame(width: 320)
+            Text(runner.translationProgress?.message ?? "")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button("Cancel", role: .cancel) {
+                runner.cancelTranslation()
+            }
+        }
+        .padding(28)
     }
 }
 

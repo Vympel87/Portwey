@@ -40,6 +40,8 @@ public struct Game: Codable, Identifiable, Sendable, Hashable {
     public var presetID: String?
     /// Set for games installed through Steam; Steam launches them.
     public var steamAppID: Int?
+    /// The user chose "don't ask again" for translating this game's Japanese text.
+    public var translationPromptDisabled: Bool?
     public var addedAt: Date
     public var lastPlayedAt: Date?
     public var playtimeSeconds: TimeInterval
@@ -85,7 +87,7 @@ public struct Game: Codable, Identifiable, Sendable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case id, title, executablePath, arguments, environment, bottleName, graphicsBackend
         case engine, launchMethod, coverFileName, iconFileName, presetID, steamAppID
-        case addedAt, lastPlayedAt, playtimeSeconds
+        case addedAt, lastPlayedAt, playtimeSeconds, translationPromptDisabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,6 +108,7 @@ public struct Game: Codable, Identifiable, Sendable, Hashable {
         addedAt = try container.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
         lastPlayedAt = try container.decodeIfPresent(Date.self, forKey: .lastPlayedAt)
         playtimeSeconds = try container.decodeIfPresent(TimeInterval.self, forKey: .playtimeSeconds) ?? 0
+        translationPromptDisabled = try container.decodeIfPresent(Bool.self, forKey: .translationPromptDisabled)
     }
 
     // MARK: - Helpers
