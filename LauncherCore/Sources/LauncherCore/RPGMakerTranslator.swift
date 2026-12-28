@@ -401,7 +401,7 @@ public enum RPGMakerTranslator {
         var current: [String] = []
         var size = 0
         for line in lines {
-            if !current.isEmpty, size + line.count > 3000 || current.count >= 40 {
+            if !current.isEmpty, size + line.count > 4500 || current.count >= 80 {
                 result.append(current)
                 current = []
                 size = 0
@@ -461,6 +461,19 @@ public protocol TextTranslating: Sendable {
     func translate(_ lines: [String]) async throws -> [String]
 }
 
+/// Spaces requests out so the free endpoint doesn't block us.
+private actor RequestPacer {
+    static let shared = RequestPacer()
+    private var last = Date.distantPast
+    private let interval: TimeInterval = 1.5
+
+    func wait() async {
+        let delay = last.addingTimeInterval(interval).timeIntervalSinceNow
+        last = Date().addingTimeInterval(max(delay, 0))
+        if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+    }
+}
+
 /// Google Translate's free web endpoint (no API key). The lines are sent to Google.
 public struct GoogleTranslator: TextTranslating {
     public var sourceLanguage = "ja"
@@ -503,8 +516,11 @@ public struct GoogleTranslator: TextTranslating {
         request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
 
         var lastError: Error = TranslationError.network("no response")
-        for attempt in 0..<4 {
+        // Google limits free requests; waiting longer after each "429 Too Many Requests" usually clears it.
+        let waits: [Double] = [10, 30, 60, 120, 180]
+        for attempt in 0...waits.count {
             try Task.checkCancellation()
+            await RequestPacer.shared.wait()
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -513,13 +529,16 @@ public struct GoogleTranslator: TextTranslating {
                    let segments = root.first as? [Any] {
                     return segments.compactMap { ($0 as? [Any])?.first as? String }.joined()
                 }
-                lastError = TranslationError.network("HTTP \(status)")
+                lastError = TranslationError.network(status == 429
+                    ? "Google is limiting requests (HTTP 429). Wait a few minutes and try again; progress is kept."
+                    : "HTTP \(status)")
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 lastError = TranslationError.network(error.localizedDescription)
             }
-            try await Task.sleep(for: .seconds(Double(attempt + 1) * 2))
+            guard attempt < waits.count else { break }
+            try await Task.sleep(for: .seconds(waits[attempt]))
         }
         throw lastError
     }
