@@ -354,9 +354,14 @@ public final class GameLibrary {
         // Fill in things older library entries don't have yet.
         var changed = false
         for index in games.indices where games[index].executableExists && !games[index].isSteamGame {
-            if games[index].engine == nil {
+            // Games saved before Portwey knew an engine (like Electron) show up as "unknown". Look again,
+            // otherwise they never get the choice to run natively.
+            let previousEngine = games[index].engine
+            if previousEngine == nil || previousEngine == .unknown {
                 detectEngine(at: index)
-                changed = true
+                if games[index].engine != previousEngine {
+                    changed = true
+                }
             }
             if games[index].iconFileName == nil, extractIcon(at: index) {
                 changed = true
