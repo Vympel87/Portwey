@@ -22,9 +22,14 @@ struct GameSettingsView: View {
     init(game: Game) {
         gameID = game.id
         engine = game.engine
-        nativeIssue = game.engine?.nativeLaunchMethod == .godot
-            ? GodotService.nativeSupport(for: game.executableURL).reason
-            : nil
+        switch game.engine?.nativeLaunchMethod {
+        case .godot:
+            nativeIssue = GodotService.nativeSupport(for: game.executableURL).reason
+        case .electron:
+            nativeIssue = ElectronService.nativeSupport(for: game.executableURL).reason
+        default:
+            nativeIssue = nil
+        }
         _title = State(initialValue: game.title)
         _launchMethod = State(initialValue: game.launchMethod)
         _backend = State(initialValue: game.graphicsBackend)
@@ -52,6 +57,8 @@ struct GameSettingsView: View {
             return "\(engine?.displayName ?? "This game") runs natively on macOS through NW.js: no Wine, no Rosetta and better performance."
         case .godot:
             return "Runs on the macOS build of the same Godot version the game was made with: no Wine, no Rosetta. Saves are kept separately from the Wine version."
+        case .electron:
+            return "Runs on the macOS build of the same Electron version the game was made with: no Wine, no Rosetta, and real Metal graphics. Portwey makes a small copy of Electron for each game (it uses almost no extra disk space), so saves and patches stay in the game's folder."
         default:
             return ""
         }

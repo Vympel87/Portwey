@@ -9,6 +9,7 @@ struct GameEngineTests {
         #expect(GameEngine.rpgMakerMV.nativeLaunchMethod == .nwjs)
         #expect(GameEngine.rpgMakerMZ.nativeLaunchMethod == .nwjs)
         #expect(GameEngine.godot.nativeLaunchMethod == .godot)
+        #expect(GameEngine.electron.nativeLaunchMethod == .electron)
         #expect(GameEngine.unity.nativeLaunchMethod == nil)
         #expect(GameEngine.unknown.nativeLaunchMethod == nil)
     }
@@ -18,6 +19,7 @@ struct GameEngineTests {
         #expect(LaunchMethod.wine.isNative == false)
         #expect(LaunchMethod.nwjs.isNative == true)
         #expect(LaunchMethod.godot.isNative == true)
+        #expect(LaunchMethod.electron.isNative == true)
     }
 
     @Test("Every engine has a name", arguments: GameEngine.allCases)
@@ -75,6 +77,36 @@ struct GameEngineTests {
         try touch("www/js/rpg_core.js", in: folder)
 
         #expect(GameEngineDetector.detect(executable: exe) == .unknown)
+    }
+
+    @Test("Detects Electron")
+    func electron() throws {
+        let folder = try makeTemporaryFolder()
+        let exe = try touch("Game.exe", in: folder)
+        try touch("resources/app.asar", in: folder)
+        try touch("LICENSES.chromium.html", in: folder)
+
+        #expect(GameEngineDetector.detect(executable: exe) == .electron)
+    }
+
+    @Test("A resources/app.asar without Chromium files isn't Electron")
+    func electronNeedsChromiumFiles() throws {
+        let folder = try makeTemporaryFolder()
+        let exe = try touch("Game.exe", in: folder)
+        try touch("resources/app.asar", in: folder)
+
+        #expect(GameEngineDetector.detect(executable: exe) == .unknown)
+    }
+
+    @Test("RPG Maker on NW.js is not mistaken for Electron")
+    func nwjsIsNotElectron() throws {
+        let folder = try makeTemporaryFolder()
+        let exe = try touch("Game.exe", in: folder)
+        try touch("package.json", in: folder)
+        try touch("www/js/rpg_core.js", in: folder)
+        try touch("snapshot_blob.bin", in: folder)
+
+        #expect(GameEngineDetector.detect(executable: exe) == .rpgMakerMV)
     }
 
     @Test("Detects RPG Maker VX Ace")

@@ -226,6 +226,12 @@ struct ThirdPartyComponent: Identifiable {
             url: URL(string: "https://godotengine.org")!
         ),
         ThirdPartyComponent(
+            name: "Electron",
+            purpose: "Runs Electron games natively",
+            license: "MIT",
+            url: URL(string: "https://www.electronjs.org")!
+        ),
+        ThirdPartyComponent(
             name: "Steam",
             purpose: "Valve's Windows Steam client (optional, beta)",
             license: "Steam Subscriber Agreement",

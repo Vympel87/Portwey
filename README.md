@@ -30,18 +30,19 @@
 
 Portwey runs Windows games, like the ones you buy on itch.io, on a Mac with Apple Silicon. Add a game's `.exe`, its folder or its `.zip`, and Portwey picks the best way to run it:
 
-- **Natively**, when the game's engine has a Mac version (RPG Maker MV/MZ and Godot)
+- **Natively**, when the game's engine has a Mac version (RPG Maker MV/MZ, Godot and Electron)
 - **Through Wine**, with DirectX translated to Metal by DXVK, for everything else
 
-Everything Portwey needs (Wine, DXVK, NW.js, Godot) is downloaded automatically on first launch. No Terminal, no Homebrew.
+Everything Portwey needs (Wine, DXVK, NW.js, Godot, Electron) is downloaded automatically on first launch. No Terminal, no Homebrew.
 
 ## Features
 
 **Smart launching**
 
-- Detects the game engine: Unity, Unreal, Godot, GameMaker, RPG Maker MV/MZ/VX Ace and Ren'Py
+- Detects the game engine: Unity, Unreal, Godot, GameMaker, RPG Maker MV/MZ/VX Ace, Ren'Py and Electron
 - Runs **RPG Maker MV/MZ natively** through NW.js, with a compatibility layer for older games
 - Runs **Godot games natively** by reading the engine version from the game's `.pck` and downloading the matching Godot build
+- Runs **Electron games natively** by reading the Electron version from the game's `version` file and downloading the matching Electron build
 - Falls back to Wine for everything else
 
 **Graphics**
@@ -90,6 +91,7 @@ You only need to do this once.
 | Unity, DirectX 11        | Wine         | DXVK     | ✅ Works                                |
 | RPG Maker MV game (v1.6) | Native NW.js | Metal    | ✅ Works                                |
 | Godot game               | Native Godot | Metal    | ✅ Works                                |
+| Electron game (Phaser, WebGL) | Native Electron | Metal | ✅ Starts, WebGL 1 and 2 work (black screen under Wine) |
 | Steam client             | Wine         | —       | ⚠️ Window stays black with stock Wine |
 
 Tried a game? Open an issue with the result, or share its preset from the Presets page.
@@ -106,11 +108,13 @@ Portwey.app (SwiftUI)
     ├── GameRunner            picks the runner and streams logs
     │   ├── Wine              + DXVK / DXMT / WineD3D, per-game bottles
     │   ├── NW.js             RPG Maker MV/MZ, with a compatibility shim
-    │   └── Godot             matching engine version, --main-pack
+    │   ├── Godot             matching engine version, --main-pack
+    │   └── Electron          matching version, one Electron.app copy per game
     ├── SetupManager          Rosetta 2, Wine, DXVK on first launch
     ├── WineRuntimeService    multiple Wine versions, APFS-cloned variants
     ├── ExeIconExtractor      PE resource parser that rebuilds the .exe icon
     ├── GodotPack             reads Godot versions from .pck headers
+    ├── ElectronService       downloads Electron, builds each game's own Electron.app
     ├── VDFParser             reads Steam's libraryfolders.vdf and appmanifests
     └── GameLibrary / Presets JSON storage
 ```
@@ -119,6 +123,7 @@ A few details that took the most work:
 
 - **Icons from `.exe` files.** A pure-Swift parser walks the PE resource tree, rebuilds an `.ico` from `RT_GROUP_ICON` and `RT_ICON` entries and turns it into a PNG.
 - **Old RPG Maker games on a new NW.js.** Many plugins compare version strings as text, so `"0.119"` looks older than `"0.13"`. Portwey injects a small shim before the game's scripts that fixes this and normalizes legacy window options.
+- **Electron games that expect to sit next to their `.exe`.** Games built for Windows often look for saves in `<exe folder>/save` and fixes in `resources/patch`, using `process.execPath` and `process.resourcesPath`. On a Mac those point inside Electron.app, which every game would share. Portwey gives each game its own APFS clone of Electron.app and links the game's `resources` and folders into it, so the Windows layout is recreated and saves stay in the game's folder. The clone uses almost no extra disk space.
 - **DXVK without touching the game folder.** Each graphics backend gets its own APFS clone of the Wine runtime with the DLLs swapped in, so variants take almost no extra space.
 
 ## Building from source
@@ -167,7 +172,8 @@ Portwey stands on the shoulders of these projects. They are downloaded from thei
 [DXVK-macOS](https://github.com/Gcenx/DXVK-macOS) ·
 [DXMT](https://github.com/3Shain/dxmt) ·
 [NW.js](https://nwjs.io) ·
-[Godot Engine](https://godotengine.org)
+[Godot Engine](https://godotengine.org) ·
+[Electron](https://www.electronjs.org)
 
 Inspired by [Whisky](https://github.com/Whisky-App/Whisky) and Wingames.
 

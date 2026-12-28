@@ -213,6 +213,9 @@ struct GameDetailView: View {
         if game.engine == .godot, let pack = GodotService.findPack(for: game.executableURL) {
             rows.append(("Godot version", pack.version + (pack.isEmbedded ? " (data inside .exe)" : "")))
         }
+        if game.engine == .electron, let version = ElectronService.findApp(for: game.executableURL)?.version {
+            rows.append(("Electron version", version))
+        }
         rows += [
             ("Runs with", game.launchMethod.displayName),
             ("Graphics", game.launchMethod.isNative ? "Metal (native)" : game.graphicsBackend.displayName),

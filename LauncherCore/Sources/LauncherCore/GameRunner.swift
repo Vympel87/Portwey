@@ -62,6 +62,8 @@ public final class GameRunner {
                 process = try await makeNWJSProcess(for: game)
             case .godot:
                 process = try await makeGodotProcess(for: game)
+            case .electron:
+                process = try await makeElectronProcess(for: game)
             }
 
             attachOutput(to: process)
@@ -214,6 +216,52 @@ public final class GameRunner {
         log("Runner: native Godot \(godot.version) (no Wine, no Rosetta)")
         log("Launching \(game.title)…")
         log("$ \"\(godot.executableURL.path)\" \(arguments.map { "\"\($0)\"" }.joined(separator: " "))")
+
+        runningBottle = nil
+        runningRuntime = nil
+        return process
+    }
+
+    // MARK: - Native Electron
+
+    private func makeElectronProcess(for game: Game) async throws -> Process {
+        let app: ElectronAppInfo
+        switch ElectronService.nativeSupport(for: game.executableURL) {
+        case .supported(let info):
+            app = info
+        case .unsupported(let reason):
+            throw LauncherError.electronNotSupported(reason)
+        }
+
+        log("Electron \(app.version ?? "(unknown version)") game detected (\(app.appURL.lastPathComponent))")
+
+        let electron = try await ElectronService.ensureInstalled(version: app.version) { [weak self] line in
+            Task { @MainActor in self?.log(line) }
+        }
+        let executable = try await ElectronService.prepareShell(
+            gameID: game.id,
+            gameFolder: game.workingDirectoryURL,
+            title: game.title,
+            runtime: electron
+        ) { [weak self] line in
+            Task { @MainActor in self?.log(line) }
+        }
+        logCustomSettings(for: game)
+
+        // Electron starts the app found in its own Resources folder (linked to the game's resources/app.asar).
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = game.arguments
+        process.currentDirectoryURL = game.workingDirectoryURL
+
+        var environment = ProcessInfo.processInfo.environment
+        // This variable would turn Electron into a plain Node.js and the game would never open a window.
+        environment.removeValue(forKey: "ELECTRON_RUN_AS_NODE")
+        process.environment = environment.merging(game.environment) { _, custom in custom }
+
+        log("Runner: native Electron \(electron.version) (no Wine, no Rosetta)")
+        log("Launching \(game.title)…")
+        log("$ \"\(executable.path)\" \(game.arguments.map { "\"\($0)\"" }.joined(separator: " "))")
 
         runningBottle = nil
         runningRuntime = nil

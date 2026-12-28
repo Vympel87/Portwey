@@ -9,6 +9,7 @@ public enum GameEngine: String, Codable, CaseIterable, Sendable {
     case rpgMakerMZ
     case rpgMakerVXAce
     case renpy
+    case electron
     case unknown
 
     public var displayName: String {
@@ -21,6 +22,7 @@ public enum GameEngine: String, Codable, CaseIterable, Sendable {
         case .rpgMakerMZ: return "RPG Maker MZ"
         case .rpgMakerVXAce: return "RPG Maker VX Ace"
         case .renpy: return "Ren'Py"
+        case .electron: return "Electron"
         case .unknown: return "Unknown"
         }
     }
@@ -30,6 +32,7 @@ public enum GameEngine: String, Codable, CaseIterable, Sendable {
         switch self {
         case .rpgMakerMV, .rpgMakerMZ: return .nwjs
         case .godot: return .godot
+        case .electron: return .electron
         default: return nil
         }
     }
@@ -39,6 +42,7 @@ public enum LaunchMethod: String, Codable, CaseIterable, Identifiable, Sendable 
     case wine
     case nwjs
     case godot
+    case electron
 
     public var id: String { rawValue }
 
@@ -47,6 +51,7 @@ public enum LaunchMethod: String, Codable, CaseIterable, Identifiable, Sendable 
         case .wine: return "Wine (Windows version)"
         case .nwjs: return "Native (NW.js for macOS)"
         case .godot: return "Native (Godot for macOS)"
+        case .electron: return "Native (Electron for macOS)"
         }
     }
 
@@ -75,6 +80,8 @@ public enum GameEngineDetector {
             // Some MV games rename or bundle their scripts, but keep the www folder.
             if exists("www") && exists("nw.dll") { return .rpgMakerMV }
         }
+        // Electron apps keep their code in resources/app.asar, which RPG Maker's NW.js games don't have.
+        if ElectronService.looksLikeElectronApp(in: folder) { return .electron }
         if exists("\(name)_Data") || exists("UnityPlayer.dll") { return .unity }
         if exists("\(name).pck") || hasFile(withExtension: "pck", in: folder) { return .godot }
         if exists("data.win") { return .gameMaker }

@@ -19,6 +19,9 @@ public enum LauncherError: LocalizedError, Sendable {
     case godotVersionUnavailable(String)
     case godotAppNotFound
     case godotNotSupported(String)
+    case electronVersionUnavailable(String)
+    case electronAppNotFound
+    case electronNotSupported(String)
     case dxmtUnavailable
     case dxmtLayoutNotFound
     case steamInstallFailed
@@ -61,6 +64,12 @@ public enum LauncherError: LocalizedError, Sendable {
         case .godotAppNotFound:
             return "Godot was downloaded, but Godot.app couldn't be found inside it."
         case .godotNotSupported(let reason):
+            return "This game can't run natively: \(reason) Switch 'Runs with' to Wine in the game's settings."
+        case .electronVersionUnavailable(let version):
+            return "Couldn't find a macOS download for Electron \(version). Check your internet connection, or run the game with Wine instead."
+        case .electronAppNotFound:
+            return "Electron was downloaded, but Electron.app couldn't be found inside it."
+        case .electronNotSupported(let reason):
             return "This game can't run natively: \(reason) Switch 'Runs with' to Wine in the game's settings."
         case .dxmtUnavailable:
             return "Couldn't find a DXMT package to download. Try DXVK instead."

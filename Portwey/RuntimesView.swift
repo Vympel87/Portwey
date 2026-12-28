@@ -63,6 +63,14 @@ struct RuntimesView: View {
                     details: [("Purpose", "Runs Godot games natively with the matching engine version")]
                 )
 
+                runtimeCard(
+                    title: "Electron (native Electron games)",
+                    icon: "app.badge",
+                    status: electronStatus,
+                    isInstalled: !ElectronService.installedRuntimes().isEmpty,
+                    details: [("Purpose", "Runs games built with Electron natively, with the matching version, without Wine")]
+                )
+
                 HStack(spacing: 12) {
                     Button {
                         NSWorkspace.shared.open(AppPaths.root)
@@ -307,6 +315,11 @@ struct RuntimesView: View {
 
     private var godotStatus: String {
         let versions = GodotService.installedRuntimes().map(\.version)
+        return versions.isEmpty ? "Downloaded on first use" : versions.joined(separator: ", ")
+    }
+
+    private var electronStatus: String {
+        let versions = ElectronService.installedRuntimes().map(\.version)
         return versions.isEmpty ? "Downloaded on first use" : versions.joined(separator: ", ")
     }
 

@@ -37,7 +37,7 @@ enum Uninstaller {
         alert.informativeText = """
         This removes Portwey and everything it downloaded or created (\(sizeText)):
 
-        • Wine, DXVK, DXMT, NW.js and Godot
+        • Wine, DXVK, DXMT, NW.js, Godot and Electron
         • All bottles, including game saves stored inside them
         • Games imported from .zip files, covers and your library
         • Portwey's settings and caches

@@ -53,6 +53,8 @@ public final class GameLibrary {
 
         deleteImageFile(named: game.coverFileName)
         deleteImageFile(named: game.iconFileName)
+        // Electron games have their own copy of Electron.app (only links to the game's files, never the files themselves).
+        ElectronService.removeShell(for: game.id)
         games.removeAll { $0.id == game.id }
 
         if game.bottleName != BottleManager.defaultBottleName,
@@ -260,6 +262,11 @@ public final class GameLibrary {
             // Only go native when the game has no encrypted data, .NET code or Windows plugins.
             if GodotService.nativeSupport(for: executable).isSupported {
                 games[index].launchMethod = .godot
+            }
+        case .electron:
+            // Only go native when the game has no Windows-only native modules and a version with a Mac build.
+            if ElectronService.nativeSupport(for: executable).isSupported {
+                games[index].launchMethod = .electron
             }
         default:
             break
